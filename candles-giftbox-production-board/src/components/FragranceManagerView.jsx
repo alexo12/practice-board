@@ -14,7 +14,7 @@ import "@vibe/core/tokens";
 import "../App.css";
 
 const monday = mondaySdk();
-const SERVER_URL = "https://a8ac3-service-34229516-e33a4ce9.us.monday.app";
+const SERVER_URL = "https://live1-service-34229516-e33a4ce9.us.monday.app";
 
 const GET_BOARD_ITEMS = `
   query GetBoardItems($boardId: ID!) {
@@ -60,12 +60,37 @@ const UPDATE_ITEM_STATUS = `
 
 const apiFetch = async (method, path, body) => {
   const token = (await monday.get("sessionToken")).data;
+  console.log(
+    `[apiFetch] ${method} ${SERVER_URL}${path}`,
+    body ? { body } : "",
+  );
+
   const res = await fetch(`${SERVER_URL}${path}`, {
     method,
     headers: { Authorization: token, "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
-  return res.status === 204 ? null : res.json();
+
+  // Handle 401 - redirect to OAuth with current URL as backToUrl
+  if (res.status === 401) {
+    console.log("[apiFetch] 401 - Redirecting to OAuth...");
+    const currentUrl = encodeURIComponent(window.location.href);
+    window.location.href = `${SERVER_URL}/auth?sessionToken=${token}&backToUrl=${currentUrl}`;
+    return { needsAuth: true };
+  }
+
+  const data = res.status === 204 ? null : await res.json();
+
+  if (res.ok) {
+    console.log(`[apiFetch] ✓ ${method} ${path} - Status: ${res.status}`, data);
+  } else {
+    console.error(
+      `[apiFetch] ✗ ${method} ${path} - Status: ${res.status}`,
+      data,
+    );
+  }
+
+  return data;
 };
 
 const FragranceManagerView = () => {
@@ -77,6 +102,38 @@ const FragranceManagerView = () => {
   const [editingId, setEditingId] = useState(null);
   const [editingName, setEditingName] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
+
+  // Check authentication on mount
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const token = (await monday.get("sessionToken")).data;
+        const res = await fetch(`${SERVER_URL}/auth/check`, {
+          headers: { Authorization: token },
+        });
+        const data = await res.json();
+
+        if (!data.authenticated) {
+          console.log(
+            "[FragranceManager] Not authenticated, redirecting to OAuth...",
+          );
+          const currentUrl = encodeURIComponent(window.location.href);
+          window.location.href = `${SERVER_URL}/auth?sessionToken=${token}&backToUrl=${currentUrl}`;
+          return;
+        }
+
+        setIsAuthenticated(true);
+      } catch (err) {
+        console.error("[FragranceManager] Auth check failed:", err);
+      } finally {
+        setAuthChecking(false);
+      }
+    };
+
+    checkAuth();
+  }, []);
 
   useEffect(() => {
     monday.setApiVersion("2025-10");
@@ -114,7 +171,7 @@ const FragranceManagerView = () => {
   };
 
   useEffect(() => {
-    if (!context?.boardId) return;
+    if (!context?.boardId || !isAuthenticated) return;
 
     (async () => {
       setLoading(true);
@@ -129,6 +186,11 @@ const FragranceManagerView = () => {
 
         // Load fragrances from storage
         let stored = await apiFetch("GET", `/fragrances/${context.boardId}`);
+
+        // If auth redirect triggered, stop processing
+        if (stored?.needsAuth) {
+          return;
+        }
 
         // If storage is empty, seed from board's dropdown column
         if (!stored || stored.length === 0) {
@@ -149,15 +211,12 @@ const FragranceManagerView = () => {
           );
           const labels = (settings.labels || []).map((opt) => opt.name);
 
-          // Seed storage with existing board labels
+          // Seed storage with existing board labels using bulk endpoint
           if (labels.length > 0) {
-            for (const name of labels) {
-              await apiFetch("POST", "/fragrances", {
-                boardId: context.boardId,
-                name,
-              });
-            }
-            stored = await apiFetch("GET", `/fragrances/${context.boardId}`);
+            stored = await apiFetch("POST", "/fragrances/bulk", {
+              boardId: context.boardId,
+              names: labels,
+            });
           }
         }
 
@@ -169,7 +228,7 @@ const FragranceManagerView = () => {
         setLoading(false);
       }
     })();
-  }, [context?.boardId]);
+  }, [context?.boardId, isAuthenticated]);
 
   const handleAdd = async () => {
     const trimmed = newName.trim();
@@ -259,9 +318,10 @@ const FragranceManagerView = () => {
 
     setActionLoading(true);
     try {
-      await apiFetch("DELETE", `/fragrances/${fragranceId}`, {
-        boardId: context.boardId,
-      });
+      await apiFetch(
+        "DELETE",
+        `/fragrances/${fragranceId}?boardId=${context.boardId}`,
+      );
       const updatedList = fragrances.filter((f) => f.id !== fragranceId);
       setFragrances(updatedList);
       await syncFragrancesToBoard(context.boardId, itemId, updatedList);
@@ -286,7 +346,19 @@ const FragranceManagerView = () => {
 
   // ─── Render ───
 
-  if (!context) return null;
+  // Show loader while checking auth or waiting for context
+  if (authChecking || !context) {
+    return (
+      <Box className="appShell">
+        <Flex
+          justify={Flex.justify.CENTER}
+          style={{ width: "100%", padding: "40px" }}
+        >
+          <Loader size={Loader.sizes.MEDIUM} />
+        </Flex>
+      </Box>
+    );
+  }
 
   return (
     <Box className="appShell">

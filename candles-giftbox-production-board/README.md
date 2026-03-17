@@ -1,43 +1,167 @@
-## Overview
-This is the "Quickstart React" example Monday app. 
-<br>It can be used as a board view or dashboard widget, connected to a board and render data from the board using settings.
+# Frontend: Candles Giftbox Production Board (React + Vite)
 
-<br>This app demonstrates how to use: 
-- [settings](https://developer.monday.com/apps/docs/mondayget#requesting-context-and-settings-data) 
-- [context](https://developer.monday.com/apps/docs/mondayget#sample-context-objects-for-each-feature-type) 
-- [API](https://developer.monday.com/apps/docs/mondayapi)
+React-based Monday.com app for managing fragrance and giftbox configurations in the Candles Giftbox Production Board.
 
-<br>You can find more info in our Quickstart guide [here](https://developer.monday.com/apps/docs/quickstart-view)
-<br /> ![Screenshot](https://dapulse-res.cloudinary.com/image/upload/w_900/v1591485466/remote_mondaycom_static/developers/screenshots/final_view.gif)
+## Project Structure
 
-## Install dependencies
+```
+candles-giftbox-production-board/
+├── src/
+│   ├── components/           # React components
+│   ├── App.jsx
+│   └── index.css
+├── build/                    # Production build output (generated)
+├── package.json
+├── vite.config.js
+└── README.md
+```
 
-In the project directory, run:
+## Installation
 
-### `npm install`
+```bash
+npm install
+```
 
-Start the app locally using:
+## Development
 
-### `npm start`
+### Start Development Server
 
-Find the provided URL in your terminal. This is your public URL, and you can use it to test your application.
-Example: https://abcd12345.apps-tunnel.monday.app
+```bash
+npm start
+```
 
-## Deploy your app
+This command:
+- Initializes the app: `mapps init -l`
+- Starts the Vite development server on port 8080
+- Creates a tunnel to Monday.com via `mapps tunnel:create -p 8080`
 
-Deploy the app with: 
+The app will be available at the tunnel URL displayed in your terminal (e.g., `https://abcd12345.apps-tunnel.monday.app`)
 
-### `npm run deploy`
+### Development Without Tunnel
 
-Follow the prompts to select the app and version to connect your deployment to. 
+```bash
+# Start Vite dev server only
+npm run server
 
-## Configure app in the monday UI
+# Create tunnel separately
+npm run expose
+```
 
-1. Open monday.com, login to your account and go to the "Developers" section.
-2. Create a new "Quickstart View Example App"
-3. Open "OAuth & Permissions" section and add "boards:read" scope
-4. Open "Build > Features" section and create a new "Board View" feature
-5. Select a deployment type:
-    If testing locally: Select "External hosting", then paste your tunnel URL
-    If deployed: Select "Client-side code via CLI". Leave the subroute field empty. 
-6. Open a board, and then add your "Quickstart view example app" view!
+### Stop Development Server
+
+```bash
+npm run stop
+```
+
+Kills processes on ports 8080, 4049, and 4040.
+
+## Building
+
+### Build for Production
+
+```bash
+npm run deploy:build
+```
+
+This compiles the React app using Vite, creating an optimized build in the `build/` directory.
+
+## Deployment
+
+### Prerequisites
+
+1. Ensure backend environment variables and secrets are set (see [Backend README](../quickstart-node/README.md))
+2. Build the application: `npm run deploy:build`
+3. Commit your changes
+
+### Deploy to Monday.com
+
+```bash
+# Full deployment (build + push)
+npm run deploy
+
+# Or deploy existing build
+npm run deploy:push
+```
+
+**Deployment Details:**
+- Client-side code is deployed to: `https://live1-service-34229516-e33a4ce9.us.monday.app`
+- Uses the `--client-side` flag to deploy the frontend only
+- Pushes the `build/` directory to Monday.com
+
+### What Happens During Deployment
+
+```bash
+# 1. Build the app (Vite)
+npm run deploy:build
+
+# 2. Push to Monday.com
+mapps code:push --client-side -d "build"
+```
+
+## Available Scripts
+
+| Command | Purpose |
+|---------|---------|
+| `npm start` | Development with tunnel |
+| `npm run server` | Start Vite dev server only |
+| `npm run expose` | Create tunnel to Monday.com |
+| `npm run stop` | Kill dev server and tunnel |
+| `npm run deploy:build` | Build for production |
+| `npm run deploy:push` | Push build to Monday.com |
+| `npm run deploy` | Build and deploy |
+
+## Environment Configuration
+
+Environment variables and secrets are managed server-side. See [Backend README](../quickstart-node/README.md) for setup instructions.
+
+## Key Features
+
+- **Settings & Context:** Access Monday.com board and widget settings
+- **Monday API:** Query and interact with board data
+- **OAuth Integration:** Secure authentication via backend
+- **Client-side Rendering:** Fast, responsive UI with React + Vite
+
+## Troubleshooting
+
+### Port Already in Use
+
+```bash
+npm run stop  # Kills processes on ports 8080, 4049, 4040
+```
+
+### Tunnel Not Creating
+
+```bash
+mapps login                     # Ensure authenticated
+mapps tunnel:create -p 8080    # Create manually
+```
+
+### Build Fails
+
+```bash
+# Clear node_modules and reinstall
+rm -rf node_modules
+npm install
+npm run deploy:build
+```
+
+### Deployment Not Reflecting Changes
+
+1. Ensure build is up to date: `npm run deploy:build`
+2. Check that files were committed to git
+3. Verify deployment completed: `mapps code:push --client-side -d "build"`
+4. Clear Monday.com browser cache
+
+## Related Documentation
+
+- [Backend Documentation](../quickstart-node/README.md)
+- [Root README](../README.md)
+- [Monday.com Developer Docs](https://developer.monday.com/apps)
+
+## Support
+
+For more Monday.com Apps CLI commands:
+```bash
+mapps app:list
+mapps code --help
+```

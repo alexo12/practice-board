@@ -1,56 +1,94 @@
-# Monday-Code NodeJS Quickstart
+# Backend: Monday.com Code App (Node.js + Express)
 
-This Node - express with typescript application is designed to showcase the practical use of monday code and monday
-platform API SDK. It also includes some routes examples that you can use as part of an automation.
-You can use this app as an app feature, and edit it to your needs.
+Express.js server with TypeScript for the Monday.com Candles Giftbox Production Board.
 
-## Getting Started
-
-These instructions will get you a copy of the project up and running on your local machine for development and testing
-purposes.
-
-### Prerequisites
-
-You need to have NodeJS and npm installed on your machine.
-You can download NodeJS from [here](https://nodejs.org/en/download/package-manager) and it should install npm as well.
-
-### Installing
-
-To install the project, follow these steps:
-
-1. Clone the repository
-2. Navigate to the project directory
-3. Install the required packages using npm:
+## Installation
 
 ```bash
-cd quickstart-node
-npm i
+npm install
 ```
 
 ## Running the Application
 
-To run the application in development mode, use the following command in the project directory:
+### Development
+
+To run the application in development mode:
 
 ```bash
 npm run dev
 ```
 
-**NOTE**: This command also creates a tunnel using `monday-apps-cli`, if you only want to run your server run:
-`npm run server`.
+This command:
+- Stops any previous server instances on port 3000
+- Runs both the Node.js development server and tunnel simultaneously
+- Nodemon watches for file changes and automatically restarts the server
+- Creates a tunnel to expose your local server to Monday.com
 
-You can also start the application for production after you compiled the ts files using this command:
+For development without the tunnel:
+```bash
+npm run server
+```
+
+### Production
+
+Build and run for production:
 
 ```bash
 npm run build
 npm run start
 ```
 
-If you did not set a port environment variable, the application will start running at `http://0.0.0.0:3000`.
+The application will run at `http://0.0.0.0:3000` (or your configured port).
+
+## Environment Variables and Secrets
+
+Configure the following on the Monday.com server (App ID: 11013996):
+
+### Environment Variables
+
+```bash
+mapps code:env -i 11013996 -m set -k MONDAY_OAUTH_CLIENT_ID -v {{YOUR_CLIENT_ID}}
+mapps code:env -i 11013996 -m set -k MONDAY_OAUTH_BASE_PATH -v https://auth.monday.com/oauth2/authorize
+mapps code:env -i 11013996 -m set -k MONDAY_OAUTH_TOKEN_PATH -v https://auth.monday.com/oauth2/token
+mapps code:env -i 11013996 -m set -k MONDAY_OAUTH_REDIRECT_URI -v https://live1-service-34229516-e33a4ce9.us.monday.app
+```
+
+### Secrets (Sensitive Data)
+
+```bash
+mapps code:secret -i 11013996 -m set -k MONDAY_SIGNING_SECRET -v "{{YOUR_SIGNING_SECRET}}"
+mapps code:secret -i 11013996 -m set -k MONDAY_OAUTH_CLIENT_SECRET -v "{{YOUR_CLIENT_SECRET}}"
+```
+
+**Security Note:** Secrets are not committed to version control. Set them directly using the `mapps` CLI.
+
+## Deployment
+
+### Deploy to Monday.com
+
+```bash
+# Build the application
+npm run build
+
+# Push to the Monday.com server
+mapps code:push -i 11013996
+```
+
+Live URL: `https://live1-service-34229516-e33a4ce9.us.monday.app`
+
+### Monitor Live Server
+
+```bash
+# Stream server logs
+mapps code:logs -i 11013996
+
+# Follow logs in real-time
+mapps code:logs -i 11013996 -f
+```
 
 ## Generate GraphQL types (optional)
 
-To generate types for your GraphQL queries / mutations / fragments, you can write them in the `queries.graphql.ts`
-file and then run the following command:
+To generate types for your GraphQL queries / mutations / fragments:
 
 ```bash
 npm run fetch:generate
@@ -58,52 +96,57 @@ npm run fetch:generate
 
 ## Features
 
-This app showcases how to use various Monday app functionalities, including:
+This app showcases how to use various Monday app functionalities:
 
-### Monday Code Features
+- **Monday Code Features:** Storage, Secrets, Environment variables, Queue, Logger
+- **Monday Platform API:** Updating items, GraphQL queries, error handling
+- **Integration & Auth:** OAuth process, JWT authentication
+- **Custom Actions:** Actions, triggers, and integration recipes
 
-* Using Monday apps Storage and Secure Storage
-* Using Monday apps Secrets and Environment variables
-* Using Monday apps Queue
-* Using Monday code Logger
+## Troubleshooting
 
-To learn more about monday code you can
-click [here](https://developer.monday.com/apps/docs/quickstart-guide-for-monday-code).
+### Port Already in Use
 
-**NOTE**: Storage feature does not work locally, you can only check it after you push your code to monday code.
+```bash
+npm run stop  # Kills processes on port 3000
+```
 
-### Monday Platform API Usage
+### Tunnel Not Creating
 
-* An example of updating column value in an item
-* An example of a custom query with generated types
-* An example of error handling with the monday Platform API
+```bash
+mapps login                    # Ensure you're authenticated
+mapps tunnel:create -p 3000   # Try creating manually
+```
 
-### Integration and Authentication
+### Environment Variables Not Found
 
-* Implementing OAuth process
-* Authenticating with JWT (JSON Web Tokens)
+```bash
+# List all environment variables set on the server
+mapps code:env -i 11013996 -m get
+```
 
-### Custom Actions and Triggers in Monday
+### Storage Not Available Locally
 
-* Creating custom actions and triggers
-* Implementing an integration recipe
-* Deploying the app to Monday code
+**Note:** Storage features only work after pushing code to Monday.com servers.
 
-### Error Handling
+## Available Commands
 
-* Example of global error handler middleware
-* Example of monday Platform API error handling middleware
+| Command | Purpose |
+|---------|---------|
+| `npm run dev` | Development mode with auto-reload and tunnel |
+| `npm run server` | Start server only (no tunnel) |
+| `npm run expose` | Create tunnel to Monday.com |
+| `npm run build` | Compile TypeScript |
+| `npm run start` | Run production build |
+| `npm run fetch:generate` | Generate GraphQL types |
 
-If you want to learn more about how to send appropriate error messages from your app to monday automations
-click [here](https://developer.monday.com/apps/docs/error-handling).
+## Related Documentation
 
-## Setting up the app in Monday
+- [Frontend Documentation](../candles-giftbox-production-board/README.md)
+- [Root README](../README.md)
+- [Monday.com Developer Docs](https://developer.monday.com/apps)
 
-Follow the instructions listed in the [SETUP.md](SETUP.md) file
-
-### NOTE:
-
-    This project is only a demonstration of how to use various monday code app and monday Platform API functionalities.
-    It is not intended for production use without further modifications.
-    Please ensure to review and update the code as necessary to fit your specific needs and requirements
-    Remember to keep your OAuth credentials secure and do not expose them in your code or version control system. Use environment variables or other secure methods to handle sensitive data.
+For more mapps CLI commands:
+```bash
+mapps code --help
+```
