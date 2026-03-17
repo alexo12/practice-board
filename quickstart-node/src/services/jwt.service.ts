@@ -37,11 +37,13 @@ const getMondayToken = async (code: string): Promise<any> => {
   const tokenPath = EnvironmentVariablesService.getInstance().get(EnvironmentsKeys.MONDAY_OAUTH_TOKEN_PATH) as string;
   const clientId = EnvironmentVariablesService.getInstance().get(EnvironmentsKeys.MONDAY_OAUTH_CLIENT_ID);
   const clientSecret = SecretsService.getInstance().get(SecretsKeys.MONDAY_OAUTH_CLIENT_SECRET);
+  const redirectUri = EnvironmentVariablesService.getInstance().get(EnvironmentsKeys.MONDAY_OAUTH_REDIRECT_URI);
 
   const response = await axios.post(tokenPath, {
     code: code,
     client_id: clientId,
     client_secret: clientSecret,
+    redirect_uri: redirectUri,
   });
 
   return response.data;
