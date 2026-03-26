@@ -12,6 +12,7 @@ const authRouter = express.Router();
 // Store for OAuth state (keyed by state string, stores userId)
 const OAUTH_STATE_PREFIX = 'oauth_state:';
 
+// called from FragranceManagerView.useEffect to authenticate user through Monday OAuth
 authRouter.get('/', mondayCodeSessionAuth, async (req: Request, res: Response) => {
   const userId = String(req.session?.userId);
   // Use backToUrl from query param (passed by client), fallback to session or root
@@ -33,7 +34,7 @@ authRouter.get('/', mondayCodeSessionAuth, async (req: Request, res: Response) =
 
   // Build redirect_uri for OAuth callback
   const redirectUri = EnvironmentVariablesService.getInstance().get(
-    EnvironmentsKeys.MONDAY_OAUTH_REDIRECT_URI,
+    EnvironmentsKeys.MONDAY_OAUTH_REDIRECT_URI, // set through mapps cli
   ) as string;
 
   const params = new URLSearchParams({

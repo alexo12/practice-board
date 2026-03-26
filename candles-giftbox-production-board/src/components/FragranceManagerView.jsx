@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import mondaySdk from "monday-sdk-js";
+import { monday } from "../api/mondaySdk.js";
 import {
   TextField,
   Button,
@@ -12,86 +12,17 @@ import {
 import { Edit, Delete, Add, Check, Close } from "@vibe/icons";
 import "@vibe/core/tokens";
 import "../App.css";
+import { apiFetch } from "../api/client.js";
+import {
+  GET_BOARD_ITEMS,
+  DROPDOWN_QUERY,
+  SYNC_DROPDOWN,
+  CREATE_ITEM,
+  UPDATE_ITEM_STATUS,
+} from "../graphql/monday-board.graphql.js";
+import { showError, showSuccess } from "../utils/notifications.js";
 
-const monday = mondaySdk();
 const SERVER_URL = "https://live1-service-34229516-e33a4ce9.us.monday.app";
-
-const GET_BOARD_ITEMS = `
-  query GetBoardItems($boardId: ID!) {
-    boards(ids: [$boardId]) {
-      items_page {
-        items {
-          id
-        }
-      }
-    }
-  }
-`;
-
-const SYNC_DROPDOWN = `
-  mutation ChangeColumnValue($boardId: ID!, $itemId: ID!, $value: JSON!) {
-    change_column_value(
-      board_id: $boardId
-      item_id: $itemId
-      column_id: "dropdown"
-      value: $value
-      create_labels_if_missing: true
-    ) {
-      id
-    }
-  }
-`;
-
-const CREATE_ITEM = `
-  mutation CreateItem($boardId: ID!, $itemName: String!) {
-    create_item(board_id: $boardId, item_name: $itemName) {
-      id
-    }
-  }
-`;
-
-const UPDATE_ITEM_STATUS = `
-  mutation UpdateItemStatus($boardId: ID!, $itemId: ID!, $value: JSON!) {
-    change_column_value(board_id: $boardId, item_id: $itemId, column_id: "status", value: $value) {
-      id
-    }
-  }
-`;
-
-const apiFetch = async (method, path, body) => {
-  const token = (await monday.get("sessionToken")).data;
-  console.log(
-    `[apiFetch] ${method} ${SERVER_URL}${path}`,
-    body ? { body } : "",
-  );
-
-  const res = await fetch(`${SERVER_URL}${path}`, {
-    method,
-    headers: { Authorization: token, "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-
-  // Handle 401 - redirect to OAuth with current URL as backToUrl
-  if (res.status === 401) {
-    console.log("[apiFetch] 401 - Redirecting to OAuth...");
-    const currentUrl = encodeURIComponent(window.location.href);
-    window.location.href = `${SERVER_URL}/auth?sessionToken=${token}&backToUrl=${currentUrl}`;
-    return { needsAuth: true };
-  }
-
-  const data = res.status === 204 ? null : await res.json();
-
-  if (res.ok) {
-    console.log(`[apiFetch] ✓ ${method} ${path} - Status: ${res.status}`, data);
-  } else {
-    console.error(
-      `[apiFetch] ✗ ${method} ${path} - Status: ${res.status}`,
-      data,
-    );
-  }
-
-  return data;
-};
 
 const FragranceManagerView = () => {
   const [context, setContext] = useState();
@@ -107,6 +38,11 @@ const FragranceManagerView = () => {
 
   // Check authentication on mount
   useEffect(() => {
+    monday.setApiVersion("2025-10");
+    monday.listen("context", (res) => {
+      setContext(res.data);
+    });
+
     const checkAuth = async () => {
       try {
         const token = (await monday.get("sessionToken")).data;
@@ -135,13 +71,6 @@ const FragranceManagerView = () => {
     checkAuth();
   }, []);
 
-  useEffect(() => {
-    monday.setApiVersion("2025-10");
-    monday.listen("context", (res) => {
-      setContext(res.data);
-    });
-  }, []);
-
   const syncFragrancesToBoard = useCallback(
     async (boardId, itemId, fragranceList) => {
       if (!boardId || !itemId || !fragranceList?.length) return;
@@ -157,18 +86,11 @@ const FragranceManagerView = () => {
         });
       } catch (err) {
         console.error("[FragranceManager] sync error:", err);
+        showError("Failed to sync fragrances.");
       }
     },
     [],
   );
-
-  const showError = (message) => {
-    monday.execute("notice", { message, type: "error" });
-  };
-
-  const showSuccess = (message) => {
-    monday.execute("notice", { message, type: "success" });
-  };
 
   useEffect(() => {
     if (!context?.boardId || !isAuthenticated) return;
@@ -194,16 +116,7 @@ const FragranceManagerView = () => {
 
         // If storage is empty, seed from board's dropdown column
         if (!stored || stored.length === 0) {
-          const dropdownQuery = `
-            query GetDropdownColumn($boardId: ID!, $columnId: String!) {
-              boards(ids: [$boardId]) {
-                columns(ids: [$columnId]) {
-                  settings_str
-                }
-              }
-            }
-          `;
-          const dropdownRes = await monday.api(dropdownQuery, {
+          const dropdownRes = await monday.api(DROPDOWN_QUERY, {
             variables: { boardId: context.boardId, columnId: "dropdown" },
           });
           const settings = JSON.parse(
@@ -254,7 +167,7 @@ const FragranceManagerView = () => {
       // Create new board item in "Done" section
       const itemName = `New Fragrance: ${result.name}`;
       const createRes = await monday.api(CREATE_ITEM, {
-        variables: { boardId: context.boardId, itemName },
+        variables: { boardId: context.boardId, itemName, groupId: "new_group" },
       });
       const newItemId = createRes?.data?.create_item?.id;
 

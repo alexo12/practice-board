@@ -3,6 +3,12 @@ import mondaySdk from "monday-sdk-js";
 import { Dropdown, TextField, Button, Box, Flex, Text } from "@vibe/core";
 import "@vibe/core/tokens";
 import "../App.css";
+import {
+  CREATE_ORDER,
+  DROPDOWN_QUERY,
+} from "../graphql/monday-board.graphql.js";
+import { showError, showSuccess } from "../utils/notifications.js";
+import { parseDropdownOptions } from "../utils/dropdown.js";
 
 const monday = mondaySdk();
 
@@ -27,37 +33,14 @@ const OrderView = () => {
     });
   }, []);
 
-  // Auto-close dropdown after 3 fragrances selected
-  useEffect(() => {
-    if (selectedFragrances.length === 3) {
-      setIsDropdownOpen(false);
-    }
-  }, [selectedFragrances.length]);
-
   useEffect(() => {
     if (!context?.boardId) return;
 
     const loadFragranceOptions = async () => {
-      const query = `
-        query GetDropdownColumn($boardId: ID!, $columnId: String!) {
-          boards(ids: [$boardId]) {
-            columns(ids: [$columnId]) {
-              id
-              title
-              type
-              settings_str
-            }
-          }
-        }
-      `;
-
-      const variables = {
-        boardId: String(context.boardId),
-        columnId: "dropdown",
-      };
-
       try {
-        const response = await monday.api(query, { variables });
+        const response = await monday.api(DROPDOWN_QUERY, {
+          variables: { boardId: String(context.boardId), columnId: "dropdown" },
+        });
         const column = response.data.boards?.[0]?.columns?.[0];
 
         if (!column) {
@@ -65,18 +48,13 @@ const OrderView = () => {
           return;
         }
 
-        const settings = JSON.parse(column.settings_str || "{}");
-        console.log("dropdown column settings", settings);
-
-        const dropdownOptions = (settings.labels || []).map((option) => ({
-          value: String(option.id),
-          label: option.name,
-        }));
+        const dropdownOptions = parseDropdownOptions(column.settings_str);
 
         console.log("dropdown options", dropdownOptions);
         setDropDownOptions(dropdownOptions);
       } catch (error) {
         console.error("Failed to load dropdown options", error);
+        showError("Failed to load fragrance options.");
       }
     };
 
@@ -111,31 +89,18 @@ const OrderView = () => {
       text6: lastName,
     };
 
-    const query = `
-      mutation CreateOrder($boardId: ID!, $itemName: String!, $columnValues: JSON!) {
-        create_item(
-          board_id: $boardId,
-          item_name: $itemName,
-          column_values: $columnValues
-        ) {
-          id
-        }
-      }
-    `;
-
-    const variables = {
-      boardId: String(context.boardId),
-      itemName: `Candle GiftBox Order: ${firstName} ${lastName}`,
-      columnValues: JSON.stringify(columnValues),
-    };
-
     try {
-      console.log("graphql query", query);
-      console.log("graphql variables", variables);
-      await monday.api(query, { variables });
-      monday.execute("notice", { message: "Order Created!", type: "success" });
+      await monday.api(CREATE_ORDER, {
+        variables: {
+          boardId: String(context.boardId),
+          itemName: `Candle GiftBox Order: ${firstName} ${lastName}`,
+          columnValues: JSON.stringify(columnValues),
+        },
+      });
+      showSuccess("Order Created!");
     } catch (err) {
       console.error(err);
+      showError("Failed to create order.");
     } finally {
       setLoading(false);
     }
@@ -189,7 +154,7 @@ const OrderView = () => {
             searchable
             openMenuOnClick
             openMenuOnFocus
-            isOpen={isDropdownOpen}
+            menuIsOpen={isDropdownOpen}
             onMenuOpen={() => setIsDropdownOpen(true)}
             onMenuClose={() => setIsDropdownOpen(false)}
             closeMenuOnSelect={false}
@@ -200,6 +165,9 @@ const OrderView = () => {
               const nextValue = Array.isArray(value) ? value : [];
               if (nextValue.length <= 3) {
                 setSelectedFragrances(nextValue);
+                if (nextValue.length === 3) {
+                  setIsDropdownOpen(false);
+                }
               }
             }}
           />
